@@ -68,8 +68,10 @@ const btn=(id,t,c='')=>`<button id="${id}" class="${c}">${t}</button>`;
 /* ---------- state ---------- */
 let sv={};try{sv=JSON.parse(localStorage.getItem('packet-journey'))||{}}catch{}
 const S={l:0,s:Number.isInteger(sv.s)?sv.s:0},still=matchMedia('(prefers-reduced-motion:reduce)');
-let view='home',gl='',raf=0,prog=1;
-const save=()=>{try{localStorage.setItem('packet-journey',JSON.stringify({id:X[S.l].id,s:S.s}))}catch{}};
+let view='home',gl='',prog=1;
+/* the chapters whose last step has been reached */
+const done=new Set(Array.isArray(sv.done)?sv.done:[]);
+const save=()=>{try{localStorage.setItem('packet-journey',JSON.stringify({id:X[S.l].id,s:S.s,done:[...done]}))}catch{}};
 const at=()=>{const m=/^#([a-z]+)(?:-(\d+))?$/.exec(location.hash)||[];return[X.findIndex(x=>x.id==m[1]),(m[2]||1)-1]};
 
 /* ---------- map ---------- */
@@ -143,9 +145,26 @@ function place(){
  if(st[6]){put($('trk'),$('env'),Math.min(1,e*2),st[3]);if(e>.5)put($('trk2'),$('env2'),e*2-1,'')}else put($('trk'),$('env'),e,st[3])}
 /* a picture starts playing once most of it is on screen, so it waits while the text above it is read */
 let seen;
-function play(){cancelAnimationFrame(raf);seen?.disconnect();const st=X[S.l].steps[S.s],sw=TL[st[7]],hops=sw?1:st[2].split(' ').length-1+(st[6]?1:0);if(still.matches||!hops){prog=1;draw();return}
- prog=0;draw();const go=()=>{const t0=performance.now(),ms=sw?sw[0]*1000:500+hops*600,f=t=>{prog=Math.max(0,Math.min(1,(t-t0)/ms));(sw?sw[1]:place)();if(prog<1)raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)};
- seen=new IntersectionObserver(q=>{if(q.some(e=>e.isIntersecting)){seen.disconnect();go()}},{threshold:.6});seen.observe(map)}
+/* a clock with a Pause button b. wait() makes it ready, run(ms,f) calls f with 0 to 1 as time passes, and hold(true or false) is told about each pause */
+function player(b,replay,hold=()=>{}){
+ let id=0,ms=0,f=null,p=0,last=0,on=false,start=null;
+ const icon=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`,
+ show=()=>{b.innerHTML=on?icon('M6 4h4v16H6zM14 4h4v16H14z')+'Pause':icon('M7 4L20 12L7 20Z')+'Continue'},
+ tick=t=>{p=Math.min(1,p+Math.max(0,t-last)/ms);last=t;f(p);if(p<1)id=requestAnimationFrame(tick);else{if(document.activeElement==b)replay.focus({preventScroll:true});b.disabled=true}},
+ go=()=>{last=performance.now();id=requestAnimationFrame(tick)},
+ me={stop(){cancelAnimationFrame(id);f=start=null;b.disabled=true},
+  wait(s){me.stop();start=s;p=0;on=true;b.disabled=false;hold(false);show()},
+  run(m,g){start=null;ms=m;f=g;if(on)go()}};
+ b.onclick=()=>{on=!on;hold(!on);show();if(!on)cancelAnimationFrame(id);else if(f)go();else start?.()};
+ me.paused=()=>!on;return me}
+const main=player($('pause'),$('again'),h=>{map.classList.toggle('held',h);h?map.pauseAnimations():map.unpauseAnimations()});
+/* movement that never stops by itself */
+const LOOPS='[repeatCount="indefinite"],.wv:not([style*="iteration-count"])';
+function play(){main.stop();seen?.disconnect();const st=X[S.l].steps[S.s],sw=TL[st[7]],hops=sw?1:st[2].split(' ').length-1+(st[6]?1:0);if(still.matches||!hops){prog=1;draw();if(still.matches)return;
+ /* these pictures move by themselves, so the clock only needs to know for how long */
+ const once=[...map.querySelectorAll('animateMotion')].map(a=>parseFloat(a.getAttribute('dur'))*1000),ms=map.querySelector(LOOPS)?Infinity:Math.max(0,...once);if(ms){main.wait();main.run(ms,()=>{})}return}
+ prog=0;draw();const go=()=>{seen.disconnect();main.run(sw?sw[0]*1000:500+hops*600,p=>{prog=p;(sw?sw[1]:place)()})};
+ seen=new IntersectionObserver(q=>{if(q.some(e=>e.isIntersecting)&&!main.paused())go()},{threshold:.6});main.wait(go);seen.observe(map)}
 
 /* ---------- panels ---------- */
 const JOB={link:'Gets it to the next device',ip:'Gets it to the right computer',tp:'Gets it to the right program',app:'The message itself'};
@@ -166,14 +185,19 @@ function packet(){
 function know(){const x=X[S.l],k=Object.assign({},...x.steps.map(q=>q[5]||{})),off=S.l<=X.findIndex(x=>x.id=='boot')||S.s<x.steps.length-1||!Object.keys(k).length,np=!x.steps[S.s][4]||S.l<X.findIndex(x=>x.id=='dns');
  $('know').parentNode.hidden=off;$('pkt').parentNode.hidden=np;$('know').closest('.two').hidden=off&&np;
  $('know').innerHTML=Object.entries(k).map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}
-function nav(){$('nav').innerHTML=X.map((x,i)=>`<a href="#${x.id}" class="${i<S.l?'done':''}" ${i==S.l?'aria-current="page"':''}>${x.nav}</a>`).join('');$('ch').innerHTML=X.map((x,i)=>`<option${i==S.l?' selected':''}>${i+1}. ${x.nav}</option>`).join('')}
+/* a finished chapter has a red dot and a red line to the next one. In the open chapter, each step moves the line a little further */
+function marks(){const n=X.length-1,at=v=>(v/n*100).toFixed(2)+'%';
+ [...$('nav').children].forEach((a,i)=>{const d=done.has(X[i].id);a.classList.toggle('done',d);d?a.setAttribute('aria-label',X[i].nav+', finished'):a.removeAttribute('aria-label')});
+ $('nav').style.setProperty('--n',X.length);
+ $('nav').style.setProperty('--line',`linear-gradient(90deg,${X.slice(0,n).map((x,i)=>{const m=i+(done.has(x.id)?1:i==S.l&&x.steps?S.s/x.steps.length:0);return`var(--redb) ${at(i)} ${at(m)},var(--rule) ${at(m)} ${at(i+1)}`}).join()})`)}
+function nav(){$('nav').innerHTML=X.map((x,i)=>`<a href="#${x.id}" ${i==S.l?'aria-current="page"':''}>${x.nav}</a>`).join('');$('ch').innerHTML=X.map((x,i)=>`<option${i==S.l?' selected':''}>${i+1}. ${x.nav}</option>`).join('')}
 /* a word is shown on the step given with it, or else on the first step that mentions it */
 const firstUse=(x,w)=>{if(w[2]!==undefined)return w[2];const k=w[0].toLowerCase(),i=x.steps.findIndex((q,i)=>((i?'':x.intro)+q[0]+q[1]+q[3]+JSON.stringify(q[4])).toLowerCase().includes(k));return i};
 function step(){const x=X[S.l],s=x.steps[S.s];gl='';view=s[2].startsWith('laptop')?'home':'net';/* the lesson heading shows on its first step only */$('title').hidden=$('intro').hidden=S.s>0;$('st').textContent=s[0];const[ta,tb,tc]=s[1].split('[list]');/* **word** is shown bold and highlighted */const hl=q=>esc(q).replace(/\*\*(.+?)\*\*/g,'<b class="hl">$1</b>');$('sx').innerHTML=hl(ta);$('sx2').innerHTML=hl(tb||'');$('sx2').hidden=!tb;$('sx3').innerHTML=hl(tc||'');$('sx3').hidden=!tc;$('flw').hidden=s[7]!='switch';EVERY.forEach(f=>f());$('swl').hidden=s[7]!='switch';$('ptt').hidden=x.id!='nat'||S.s!=1;$('ntt').hidden=x.id!='nat'||S.s!=2;$('swm').hidden=s[7]!='card';$('lns').toggleAttribute('hidden',s[7]!='line');$('count').textContent=`Step ${S.s+1} of ${x.steps.length}`;$('back').disabled=!S.s&&!S.l;$('next').classList.toggle('end',S.s==x.steps.length-1&&!X[S.l+1]);$('next').textContent=S.s==x.steps.length-1&&!X[S.l+1]?'Start again':'Next';
- /* each step moves the red line a little closer to the next dot */$('nav').style.setProperty('--p',Math.min(100,(S.l+S.s/x.steps.length)/(X.length-1)*100)+'%');save();packet();know();/* the activity, quiz and commands wait for the last step; the first lessons have none for now */document.querySelectorAll('.lab,.quiz,.real').forEach(e=>e.hidden=!x.lab||x.id=='boot'||S.s<x.steps.length-1);
+ if(S.s==x.steps.length-1)done.add(x.id);marks();save();packet();know();/* the activity, quiz and commands wait for the last step; the first lessons have none for now */document.querySelectorAll('.lab,.quiz,.real').forEach(e=>e.hidden=!x.lab||x.id=='boot'||S.s<x.steps.length-1);
  const ws=x.words.filter(w=>firstUse(x,w)==S.s);$('words').parentNode.hidden=!ws.length;$('words').innerHTML=ws.map(w=>`<div><dt>${w[0]}</dt><dd>${w[1]}</dd></div>`).join('');
  $('steps').innerHTML=x.steps.map((q,i)=>`<button data-s="${i}" aria-pressed="${i==S.s}" aria-label="Step ${i+1}: ${esc(q[0])}" title="${esc(q[0])}">${i+1}</button>`).join('');
- map.setCurrentTime(0);play();/* Replay shows on every step that moves */$('rp').hidden=still.matches||s[7]=='pair'||!(s[2].includes(' ')||TL[s[7]]||map.querySelector('animateMotion'))}
+ map.setCurrentTime(0);play();/* Replay shows on every step that moves */const once=s[7]!='pair'&&(s[2].includes(' ')||TL[s[7]]||map.querySelector('animateMotion'));$('again').hidden=!once;$('rp').hidden=still.matches||!once&&!map.querySelector(LOOPS)}
 /* [ip] in an intro: the laptop's address as four tiles */
 const IPV=`<span class="ipv" role="img" aria-label="${ME}. Each of the four numbers is 8 bits, also shown in binary.">${ME.split('.').map(n=>`<span><b>${n}<code>${(+n).toString(2).padStart(8,'0')}</code></b>8 bits</span>`).join('<i>.</i>')}</span>`;
 function open(i,s=0){S.l=i;const x=X[i];S.s=Math.max(0,Math.min(s,x.steps.length-1));$('title').textContent=x.title;$('intro').innerHTML=x.intro.split('[ip]').map(q=>`<span class="it">${esc(q)}</span>`).join(IPV);nav();
@@ -189,13 +213,13 @@ const script=src=>files[src]??=new Promise((ok,no)=>{const e=document.createElem
 const load=x=>Promise.all([`js/chapters/${x.id}.js`,...(x.pics||[]).map(p=>`js/pictures/${p}.js`)].map(script)).then(()=>{x.ready=true});
 /* opens a chapter, loading it first if needed. Only the latest request counts. Then it loads the next chapter in the background, so Next feels instant */
 let want=0;
-function show(i,s,done){
- const n=++want,x=X[i],go=()=>{$('fail').hidden=true;open(i,s);done();const y=X[i+1];if(y&&!y.ready)setTimeout(()=>load(y).catch(()=>{}),600)};
+function show(i,s,after){
+ const n=++want,x=X[i],go=()=>{$('fail').hidden=true;open(i,s);after();document.title=x.nav+' – Journey of a packet';const y=X[i+1];if(y&&!y.ready)setTimeout(()=>load(y).catch(()=>{}),600)};
  if(x.ready)return go();
- load(x).then(()=>{if(n==want)go()},()=>{if(n==want){$('fail').hidden=false;$('retry').onclick=()=>show(i,s,done)}})}
+ load(x).then(()=>{if(n==want)go()},()=>{if(n==want){$('fail').hidden=false;$('retry').onclick=()=>show(i,s,after)}})}
 const look=()=>{const y=map.getBoundingClientRect().top;if(y<0)scrollBy(0,y-8)};
 /* every move goes through here; the address keeps the place, so the browser's back button works too */
-const jump=(i,s)=>{const n=i!=S.l;done=()=>{location.hash=X[S.l].id+(S.s?'-'+(S.s+1):'');n||!S.s?scrollTo(0,0):look()};if(n)show(i,s,done);else{want++;S.s=Math.min(s,X[i].steps.length-1);step();done()}};
+const jump=(i,s)=>{const n=i!=S.l,after=()=>{location.hash=X[S.l].id+(S.s?'-'+(S.s+1):'');n||!S.s?scrollTo(0,0):look()};if(n)show(i,s,after);else{want++;S.s=Math.min(s,X[i].steps.length-1);step();after()}};
 $('next').onclick=()=>S.s<X[S.l].steps.length-1?jump(S.l,S.s+1):jump((S.l+1)%X.length,0);
 $('back').onclick=()=>S.s?jump(S.l,S.s-1):S.l&&jump(S.l-1,99);
 $('ch').onchange=e=>jump(e.target.selectedIndex,0);
@@ -207,6 +231,6 @@ addEventListener('hashchange',()=>{const[i,s]=at();if(i<0||i==S.l&&s==S.s)return
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key=='ArrowRight'&&!$('next').disabled)$('next').click();if(e.key=='ArrowLeft'&&!$('back').disabled)$('back').click()});
 const si=X.findIndex(x=>x.id==sv.id),[hi,hs]=at(),first=hi>=0?hi:Math.max(0,si);
 /* the progress bar shows at once; the rest of the page appears with the chapter */
-S.l=first;if(hi>=0)S.s=hs;else if(si<0)S.s=0;nav();
+S.l=first;if(hi>=0)S.s=hs;else if(si<0)S.s=0;nav();marks();
 const mapRO=new ResizeObserver(draw);
 show(first,S.s,()=>{document.body.classList.remove('wait');mapRO.observe(map)});

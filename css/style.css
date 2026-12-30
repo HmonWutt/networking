@@ -10,9 +10,9 @@ h2{font-size:32px;line-height:1.15;font-weight:800;margin:0 0 8px}
 h3{font-size:22px;font-weight:800;margin:0 0 8px}
 p{max-width:68ch;margin:0 0 12px}
 nav{margin-top:12px}
-/* one line from the first dot to the last, red up to --p, which is set in step() */
+/* one line from the first dot to the last. --line, its colours, and --n, the number of chapters, are set in marks() */
 nav div{display:flex;position:relative}
-nav div::before{content:"";position:absolute;top:13px;height:8px;left:calc(100%/24);right:calc(100%/24);background:linear-gradient(90deg,var(--redb) var(--p),var(--rule) var(--p))}
+nav div::before{content:"";position:absolute;top:13px;height:8px;left:calc(50%/var(--n));right:calc(50%/var(--n));background:var(--line)}
 nav a{flex:1;position:relative;padding:30px 4px 8px;text-align:center;font-size:15px;line-height:1.35;color:var(--mute);text-decoration:none;min-height:44px}
 nav a::after{content:"";position:absolute;top:7px;left:50%;margin-left:-10px;width:20px;height:20px;border-radius:50%;background:var(--bg);border:4px solid var(--ink)}
 nav a.done::after{background:var(--redb)}
@@ -100,3 +100,9 @@ table{border-collapse:collapse;width:100%;font-size:18px}td,th{padding:8px 6px;t
 /* until the first chapter has loaded */
 .wait main,.wait .pic,.wait .ctl>.in{visibility:hidden}
 #fail{margin:0;padding:10px 16px;text-align:center}#fail[hidden]{display:none}
+/* Pause sits beside Replay, and is faint once the picture has finished */
+#rp,#flw div{gap:12px}#again[hidden],#flp[hidden]{display:none}
+#pause,#flp{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-width:176px;min-height:60px;padding:10px 24px;border-radius:30px;border-color:var(--blue);background:var(--bg);color:var(--ink);font-size:22px;font-weight:800}
+#pause svg,#flp svg{width:24px;height:24px}#pause:disabled,#flp:disabled{opacity:.4}
+.held .wv{animation-play-state:paused}
+@media(max-width:600px){#rp button,#flw div button{padding:10px 18px;gap:8px;font-size:19px;min-height:52px}#pause,#flp{min-width:142px}}

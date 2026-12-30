@@ -70,17 +70,18 @@ function swtch(){
 function swAt(){const{s,k,b,put}=clock(SWT);b('says',.3,3.1);b('gotb',8.3,10.2);b('ans',3.5,6.2);
  const two=s>=6.2,l=$(two?'leg2':'leg1'),n=l.getTotalLength(),q=l.getPointAtLength(two?k(6.2,8.2)*(n-46):34+k(1.8,3.4)*(n-34));put(q.x,q.y,k(1.3,1.6))}
 /* flooding: the printer isn't in the list, so copies go to every other port. The printer's reply shows the switch where it is. This picture has its own clock, as it's the second one on its step */
-const FLT=13.5;let fraf=0,fseen;
+const FLT=13.5;let fseen;const fplay=player($('flp'),$('flb'));
 function flood(){
- cancelAnimationFrame(fraf);fseen?.disconnect();const e=$('fld');if($('flw').hidden){e.innerHTML='';return}
+ fplay.stop();fseen?.disconnect();const e=$('fld');if($('flw').hidden){e.innerHTML='';return}
  const{say,ask,pic}=swPic(),two=(id,a,b)=>`<g id="${id}">${tx(200,-40,a,15)+tx(200,-19,b,15)}</g>`;
  e.setAttribute('aria-label','The laptop says: I wanna send message to printer. Its message goes to the switch, through port 1. The switch says: Printer isn’t in my list. I’ll send the message to every port except port 1. Copies go to the desktop, the TV and the printer. The desktop and the TV ignore it. The printer accepts it. An envelope goes back from the printer to port 4 as its reply. Port 4 flashes. The switch says: Printer is at port 4. I’ll add Printer to my list.');
  e.innerHTML=BG+pic+`<g id="fa" transform="translate(0,40)">${ask}</g><g id="fb" transform="translate(0,-14)">${say('M18 -62H382a8 8 0 0 1 8 8V-16a8 8 0 0 1 -8 8H212L200 8L188 -8H18a8 8 0 0 1 -8 -8V-54a8 8 0 0 1 8 -8Z')+two('fb1','Printer isn’t in my list.','I’ll send the message to every port except port 1')+two('fb2','Printer is at port 4.','I’ll add Printer to my list')}</g>`+rc(243,46,58,56,GREEN+'" fill-opacity=".35" id="fpt',6,GREEN,8)
  +loop(4,i=>`<path id="fp${i}" d="M56 74H${56+i*72}V102C${56+i*72} 149 ${50+i*100} 150 ${50+i*100} 235" fill="none"/>`)+each([1,2,3],i=>`<g class="fw">${tx(50+i*100,302,i<3?'ignores it':'accepts it',15)}</g>`)
  +loop(4,i=>env('fe'+i))+env('fr');
- $('flb').hidden=still.matches;if(still.matches){floodAt(FLT);return}
- floodAt(0);fseen=new IntersectionObserver(q=>{if(q.some(e=>e.isIntersecting)){fseen.disconnect();floodPlay()}},{threshold:.6});fseen.observe(e)}
-function floodPlay(){cancelAnimationFrame(fraf);fseen?.disconnect();const t0=performance.now(),f=t=>{const s=Math.max(0,Math.min(FLT,(t-t0)/1000));floodAt(s);if(s<FLT)fraf=requestAnimationFrame(f)};fraf=requestAnimationFrame(f)}
+ $('flb').hidden=$('flp').hidden=still.matches;if(still.matches){floodAt(FLT);return}
+ floodAt(0);fseen=new IntersectionObserver(q=>{if(q.some(e=>e.isIntersecting)){fseen.disconnect();if(!fplay.paused())floodRun()}},{threshold:.6});fplay.wait(floodRun);fseen.observe(e)}
+function floodRun(){fseen?.disconnect();fplay.run(FLT*1000,p=>floodAt(p*FLT))}
+function floodPlay(){fplay.wait(floodRun);floodRun()}
 function floodAt(s){
  const k=(a,b)=>{const q=Math.max(0,Math.min(1,(s-a)/(b-a)));return q*q*(3-2*q)},o=(e,v)=>e.style.opacity=v,
  /* puts an envelope at a distance along the line from port 1 to device i */
