@@ -185,21 +185,23 @@ function packet(){
 function know(){const x=X[S.l],k=Object.assign({},...x.steps.map(q=>q[5]||{})),off=S.l<=X.findIndex(x=>x.id=='boot')||S.s<x.steps.length-1||!Object.keys(k).length,np=!x.steps[S.s][4]||S.l<X.findIndex(x=>x.id=='dns');
  $('know').parentNode.hidden=off;$('pkt').parentNode.hidden=np;$('know').closest('.two').hidden=off&&np;
  $('know').innerHTML=Object.entries(k).map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}
-/* a finished chapter has a red dot and a red line to the next one. In the open chapter, each step moves the line a little further */
-function marks(){const n=X.length-1,at=v=>(v/n*100).toFixed(2)+'%';
+/* the red line runs from the first dot to where you are, a little further with each step. A dot is red once its chapter is finished */
+function marks(){const x=X[S.l],n=X.length;
  [...$('nav').children].forEach((a,i)=>{const d=done.has(X[i].id);a.classList.toggle('done',d);d?a.setAttribute('aria-label',X[i].nav+', finished'):a.removeAttribute('aria-label')});
- $('nav').style.setProperty('--n',X.length);
- $('nav').style.setProperty('--line',`linear-gradient(90deg,${X.slice(0,n).map((x,i)=>{const m=i+(done.has(x.id)?1:i==S.l&&x.steps?S.s/x.steps.length:0);return`var(--redb) ${at(i)} ${at(m)},var(--rule) ${at(m)} ${at(i+1)}`}).join()})`)}
+ $('nav').style.setProperty('--n',n);
+ $('nav').style.setProperty('--p',Math.min(100,(S.l+(x.steps?S.s/x.steps.length:0))/(n-1)*100)+'%')}
 function nav(){$('nav').innerHTML=X.map((x,i)=>`<a href="#${x.id}" ${i==S.l?'aria-current="page"':''}>${x.nav}</a>`).join('');$('ch').innerHTML=X.map((x,i)=>`<option${i==S.l?' selected':''}>${i+1}. ${x.nav}</option>`).join('')}
 /* a word is shown on the step given with it, or else on the first step that mentions it */
 const firstUse=(x,w)=>{if(w[2]!==undefined)return w[2];const k=w[0].toLowerCase(),i=x.steps.findIndex((q,i)=>((i?'':x.intro)+q[0]+q[1]+q[3]+JSON.stringify(q[4])).toLowerCase().includes(k));return i};
-function step(){const x=X[S.l],s=x.steps[S.s];gl='';view=s[2].startsWith('laptop')?'home':'net';/* the lesson heading shows on its first step only */$('title').hidden=$('intro').hidden=S.s>0;$('st').textContent=s[0];const[ta,tb,tc]=s[1].split('[list]');/* **word** is shown bold and highlighted */const hl=q=>esc(q).replace(/\*\*(.+?)\*\*/g,'<b class="hl">$1</b>');$('sx').innerHTML=hl(ta);$('sx2').innerHTML=hl(tb||'');$('sx2').hidden=!tb;$('sx3').innerHTML=hl(tc||'');$('sx3').hidden=!tc;$('flw').hidden=s[7]!='switch';EVERY.forEach(f=>f());$('swl').hidden=s[7]!='switch';$('ptt').hidden=x.id!='nat'||S.s!=1;$('ntt').hidden=x.id!='nat'||S.s!=2;$('swm').hidden=s[7]!='card';$('lns').toggleAttribute('hidden',s[7]!='line');$('count').textContent=`Step ${S.s+1} of ${x.steps.length}`;$('back').disabled=!S.s&&!S.l;$('next').classList.toggle('end',S.s==x.steps.length-1&&!X[S.l+1]);$('next').textContent=S.s==x.steps.length-1&&!X[S.l+1]?'Start again':'Next';
+function step(){const x=X[S.l],s=x.steps[S.s];gl='';view=s[2].startsWith('laptop')?'home':'net';/* the lesson heading shows on its first step only */$('title').hidden=$('intro').hidden=S.s>0;$('st').textContent=s[0];const[ta,tb,tc]=s[1].split('[list]');/* **word** is shown bold and highlighted */const hl=q=>esc(q).replace(/\*\*(.+?)\*\*/g,'<b class="hl">$1</b>');$('sx').innerHTML=hl(ta);$('sx2').innerHTML=hl(tb||'');$('sx2').hidden=!tb;$('sx3').innerHTML=hl(tc||'');$('sx3').hidden=!tc;$('flw').hidden=s[7]!='switch';EVERY.forEach(f=>f());$('swl').hidden=s[7]!='switch';$('ptt').hidden=x.id!='nat'||S.s!=1;$('ntt').hidden=x.id!='nat'||S.s!=2;$('swm').hidden=s[7]!='card';$('lns').toggleAttribute('hidden',s[7]!='line');/* phones: a menu instead of the numbers */$('stm').innerHTML=x.steps.map((q,i)=>`<option${i==S.s?' selected':''}>${i==S.s?`Step ${i+1} of ${x.steps.length}`:`${i+1}. ${esc(q[0])}`}</option>`).join('');$('count').textContent=`Step ${S.s+1} of ${x.steps.length}`;$('back').disabled=!S.s&&!S.l;$('next').classList.toggle('end',S.s==x.steps.length-1&&!X[S.l+1]);$('next').textContent=S.s==x.steps.length-1&&!X[S.l+1]?'Start again':'Next';
  if(S.s==x.steps.length-1)done.add(x.id);marks();save();packet();know();/* the activity, quiz and commands wait for the last step; the first lessons have none for now */document.querySelectorAll('.lab,.quiz,.real').forEach(e=>e.hidden=!x.lab||x.id=='boot'||S.s<x.steps.length-1);
  const ws=x.words.filter(w=>firstUse(x,w)==S.s);$('words').parentNode.hidden=!ws.length;$('words').innerHTML=ws.map(w=>`<div><dt>${w[0]}</dt><dd>${w[1]}</dd></div>`).join('');
  $('steps').innerHTML=x.steps.map((q,i)=>`<button data-s="${i}" aria-pressed="${i==S.s}" aria-label="Step ${i+1}: ${esc(q[0])}" title="${esc(q[0])}">${i+1}</button>`).join('');
- map.setCurrentTime(0);play();/* Replay shows on every step that moves */const once=s[7]!='pair'&&(s[2].includes(' ')||TL[s[7]]||map.querySelector('animateMotion'));$('again').hidden=!once;$('rp').hidden=still.matches||!once&&!map.querySelector(LOOPS)}
+ map.setCurrentTime(0);play();/* Replay shows on every step that moves */const once=s[7]!='pair'&&(s[2].includes(' ')||TL[s[7]]||map.querySelector('animateMotion'));$('again').hidden=!once;$('rp').hidden=still.matches||!once&&!map.querySelector(LOOPS);far()}
 /* [ip] in an intro: the laptop's address as four tiles */
 const IPV=`<span class="ipv" role="img" aria-label="${ME}. Each of the four numbers is 8 bits, also shown in binary.">${ME.split('.').map(n=>`<span><b>${n}<code>${(+n).toString(2).padStart(8,'0')}</code></b>8 bits</span>`).join('<i>.</i>')}</span>`;
+/* offers a shortcut when a long introduction pushes the picture off the first screen */
+function far(){const b=$('see');b.hidden=true;b.hidden=S.s>0||map.getBoundingClientRect().top+scrollY<innerHeight-160}
 function open(i,s=0){S.l=i;const x=X[i];S.s=Math.max(0,Math.min(s,x.steps.length-1));$('title').textContent=x.title;$('intro').innerHTML=x.intro.split('[ip]').map(q=>`<span class="it">${esc(q)}</span>`).join(IPV);nav();
   if(x.lab){const b=LAB[x.lab];$('lt').textContent=b[0];$('lx').textContent=b[1];$('lo').hidden=x.lab=='dhcp';b[2]($('lc'),$('lo'));}
  $('quiz').innerHTML=x.quiz.map((q,j)=>`<div><h3>${q[0]}</h3>${q[1].map((t,k)=>`<button data-q="${j}" data-k="${k}">${t}</button>`).join('')}<p aria-live="polite"></p></div>`).join('');
@@ -224,6 +226,8 @@ $('next').onclick=()=>S.s<X[S.l].steps.length-1?jump(S.l,S.s+1):jump((S.l+1)%X.l
 $('back').onclick=()=>S.s?jump(S.l,S.s-1):S.l&&jump(S.l-1,99);
 $('ch').onchange=e=>jump(e.target.selectedIndex,0);
 $('nav').onclick=e=>{const a=e.target.closest('a');if(a&&!e.ctrlKey&&!e.metaKey){e.preventDefault();jump([...$('nav').children].indexOf(a),0)}};
+$('stm').onchange=e=>jump(S.l,e.target.selectedIndex);
+$('see').onclick=()=>map.scrollIntoView({behavior:still.matches?'auto':'smooth',block:'center'});
 $('steps').onclick=e=>{const b=e.target.closest('button');if(b){jump(S.l,+b.dataset.s);$('steps').querySelector(`[data-s="${S.s}"]`).focus({preventScroll:true})}};
 $('flb').innerHTML=$('again').innerHTML;
 $('again').onclick=()=>{draw();map.setCurrentTime(0);play();look()};
@@ -232,5 +236,5 @@ addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|
 const si=X.findIndex(x=>x.id==sv.id),[hi,hs]=at(),first=hi>=0?hi:Math.max(0,si);
 /* the progress bar shows at once; the rest of the page appears with the chapter */
 S.l=first;if(hi>=0)S.s=hs;else if(si<0)S.s=0;nav();marks();
-const mapRO=new ResizeObserver(draw);
+const mapRO=new ResizeObserver(()=>{draw();far()});
 show(first,S.s,()=>{document.body.classList.remove('wait');mapRO.observe(map)});

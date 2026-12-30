@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="css/style.css"></head><body class="wait">
 <header class="in"><p>Journey of a packet</p>
 <nav aria-label="Lessons"><div id="nav"></div><select id="ch" aria-label="Choose a lesson"></select></nav>
-<h1 id="title"></h1><p id="intro"></p></header>
+<h1 id="title"></h1><button id="see" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V19M5 12L12 19L19 12" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></svg>Skip to the picture</button><p id="intro"></p></header>
 <div class="in pic"><svg id="map" role="img" aria-label="Map of the network from your laptop, through the home router and internet provider, to servers"></svg><div id="rp"><button id="again"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12a7.500 7.500 0 1 0 2.500-5.600M8 2.500V7H12.500" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></svg>Replay</button><button id="pause"></button></div></div>
 <div id="mesh" class="in pic" hidden><div><label for="mn">Devices: <b id="mv"></b></label><input type="range" id="mn" min="2" max="8" value="5"><p id="mt" aria-live="polite"></p></div></div>
 <main>
@@ -22,5 +22,5 @@
 <section class="real in"><h2>See it on your own Linux machine</h2><div id="real"></div></section>
 <section class="words in"><h2>New words</h2><dl id="words"></dl></section>
 </main>
-<div class="ctl"><p id="fail" role="alert" hidden>This chapter didn’t load. Check your connection. <button id="retry">Try again</button></p><div class="in"><button id="back">Back</button><div id="steps" role="group" aria-label="Steps in this lesson"></div><button id="next" class="go">Next</button><span id="count" aria-live="polite"></span></div></div>
+<div class="ctl"><p id="fail" role="alert" hidden>This chapter didn’t load. Check your connection. <button id="retry">Try again</button></p><div class="in"><button id="back">Back</button><div id="steps" role="group" aria-label="Steps in this lesson"></div><select id="stm" aria-label="Choose a step"></select><button id="next" class="go">Next</button><span id="count" aria-live="polite"></span></div></div>
 <script src="js/core.js"></script></body></html>
